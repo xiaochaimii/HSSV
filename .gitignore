@@ -1,0 +1,5 @@
+venv/
+.env
+screenshots/
+logs/
+__pycache__/
