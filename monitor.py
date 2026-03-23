@@ -345,18 +345,33 @@ def open_booking_and_fill(forward_clicks: int):
             navigate_to_calendar(page, vetter)
 
             for i in range(forward_clicks):
-                if not click_forward_arrow(vetter, page):
-                    log.warning(f"Could not click forward on click {i + 1}.")
+                success = False
+                for attempt in range(3):
+                    if click_forward_arrow(vetter, page):
+                        success = True
+                        break
+                    log.warning(f"Forward click {i + 1} attempt {attempt + 1} failed, retrying...")
+                    page.wait_for_timeout(2000)
+                if not success:
+                    log.warning(f"Could not click forward on click {i + 1} after 3 attempts.")
                     break
 
-            # Click the first available slot
-            day_buttons = vetter.query_selector_all("button.btn-light")
-            for btn in day_buttons:
-                disabled = btn.get_attribute("disabled")
-                text = (btn.text_content() or "").strip()
-                if disabled is None and text != "-":
-                    btn.evaluate("el => el.click()")
-                    log.info(f"Selected first available slot: {text}")
+            # Click the first available slot — if not on this page, keep clicking forward
+            slot_clicked = False
+            for _ in range(forward_clicks + 3):  # check current page + a few more
+                day_buttons = vetter.query_selector_all("button.btn-light")
+                for btn in day_buttons:
+                    disabled = btn.get_attribute("disabled")
+                    text = (btn.text_content() or "").strip()
+                    if disabled is None and text != "-":
+                        btn.evaluate("el => el.click()")
+                        log.info(f"Selected first available slot: {text}")
+                        slot_clicked = True
+                        break
+                if slot_clicked:
+                    break
+                log.info("No slots on current page, clicking forward...")
+                if not click_forward_arrow(vetter, page):
                     break
 
             page.wait_for_timeout(2000)
